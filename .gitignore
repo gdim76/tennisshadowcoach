@@ -15,3 +15,6 @@ local.properties
 
 # Python venv for data/scripts
 .venv-diag/
+
+# Python bytecode
+__pycache__/
