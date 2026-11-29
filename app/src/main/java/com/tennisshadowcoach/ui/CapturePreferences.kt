@@ -31,7 +31,8 @@ class CapturePreferences(context: Context) {
         framingPrompts = preferences.getBoolean(KEY_FRAMING, true),
         sound = preferences.getBoolean(KEY_SOUND, true),
         listen = preferences.getBoolean(KEY_LISTEN, true),
-        voiceName = preferences.getString(KEY_VOICE_NAME, null)
+        voiceName = preferences.getString(KEY_VOICE_NAME, null),
+        technique = preferences.getBoolean(KEY_TECHNIQUE, true)
     )
 
     fun saveFeedback(feedback: MirrorFeedback) {
@@ -41,6 +42,7 @@ class CapturePreferences(context: Context) {
             .putBoolean(KEY_SOUND, feedback.sound)
             .putBoolean(KEY_LISTEN, feedback.listen)
             .putString(KEY_VOICE_NAME, feedback.voiceName)
+            .putBoolean(KEY_TECHNIQUE, feedback.technique)
             .apply()
     }
 
@@ -52,6 +54,7 @@ class CapturePreferences(context: Context) {
         const val KEY_SOUND = "mirror_sound"
         const val KEY_LISTEN = "mirror_listen"
         const val KEY_VOICE_NAME = "mirror_voice_name"
+        const val KEY_TECHNIQUE = "mirror_technique"
     }
 }
 
@@ -66,7 +69,9 @@ data class MirrorFeedback(
     /** Listen for voice commands (start/finish calibration, start/stop a set). */
     val listen: Boolean = true,
     /** Speech voice chosen by the user in the mirror settings; null until chosen. */
-    val voiceName: String? = null
+    val voiceName: String? = null,
+    /** Technique corrections from the reference template (M5): knees, trunk, elbow. */
+    val technique: Boolean = true
 )
 
 /** Recordings made by the app, newest first. */

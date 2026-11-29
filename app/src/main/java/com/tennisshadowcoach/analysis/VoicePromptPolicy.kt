@@ -22,12 +22,13 @@ class VoicePromptPolicy(
     private var framingPhrase: String? = null
     private var framingSince = NEVER
 
+    /** All corrections of the swing in one phrase, in order ("Согни колени. Подними локоть."). */
     fun onSwing(nowMs: Long, corrections: List<SwingCorrection>): String? {
-        val correction = corrections.firstOrNull() ?: return null
+        if (corrections.isEmpty()) return null
         if (nowMs - lastSwingSpokenAt < minGapMs) return null
         lastSwingSpokenAt = nowMs
         lastSpokenAt = nowMs
-        return correction.spoken
+        return corrections.joinToString(" ") { it.spoken }
     }
 
     /** [phrase] is the spoken form of the current framing problem, or null when the frame is fine. */

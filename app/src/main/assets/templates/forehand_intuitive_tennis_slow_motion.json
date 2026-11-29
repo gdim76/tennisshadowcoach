@@ -26,7 +26,8 @@
     "finish_wrist_height": "leading wrist relative to the shoulder midpoint",
     "stance_width": "3D ankle distance / 3D shoulder width",
     "head_displacement": "max image nose shift within impact +/- 0.1 s, image torso lengths",
-    "angles": "3D world angles, degrees, 180 = straight"
+    "angles": "3D world angles, degrees, 180 = straight",
+    "trunk_lean": "angle to the body's own vertical: median hips-to-shoulders direction at rest (removes camera tilt)"
   },
   "phase_definitions": {
     "ready": "End of the previous swing window (hand back at rest), at most 1 s before the unit turn.",
@@ -57,24 +58,29 @@
       "consistent": false
     },
     "leading_elbow_angle.impact": {
-      "difference": 12.076,
+      "difference": 11.756,
       "tolerance": 10.0,
       "consistent": false
     },
     "leading_elbow_height.unit_turn": {
-      "difference": -0.033,
+      "difference": -0.071,
       "tolerance": 0.15,
       "consistent": true
     },
     "leading_elbow_height.racket_drop": {
-      "difference": 0.216,
+      "difference": 0.233,
       "tolerance": 0.15,
       "consistent": false
     },
     "leading_elbow_height.impact": {
-      "difference": -0.154,
+      "difference": -0.185,
       "tolerance": 0.15,
       "consistent": false
+    },
+    "leading_elbow_height.takeback_max": {
+      "difference": -0.052,
+      "tolerance": 0.15,
+      "consistent": true
     },
     "leading_knee_angle.unit_turn": {
       "difference": 14.087,
@@ -121,8 +127,13 @@
       "tolerance": 10.0,
       "consistent": false
     },
+    "knee_load.unit_turn_to_racket_drop": {
+      "difference": 7.463,
+      "tolerance": 10.0,
+      "consistent": true
+    },
     "trunk_lean.impact": {
-      "difference": -1.787,
+      "difference": 6.317,
       "tolerance": 10.0,
       "consistent": true
     },
@@ -137,7 +148,7 @@
       "consistent": false
     },
     "stance_width.impact": {
-      "difference": 0.104,
+      "difference": 0.079,
       "tolerance": 0.2,
       "consistent": true
     }
@@ -324,29 +335,36 @@
         },
         "leading_elbow_height": {
           "unit": "torso_lengths",
-          "definition": "leading elbow relative to the leading shoulder, positive = above",
+          "definition": "leading elbow relative to the leading shoulder, positive = above; takeback_max is the highest from the unit turn to impact",
           "reliability": "partly_consistent_across_views",
           "phases": {
             "unit_turn": {
-              "median": -0.136,
-              "p10": -0.239,
-              "p90": -0.081,
+              "median": -0.066,
+              "p10": -0.212,
+              "p90": -0.005,
               "n": 6,
               "consistent_across_views": true
             },
             "racket_drop": {
-              "median": -0.422,
-              "p10": -0.459,
-              "p90": -0.35,
+              "median": -0.418,
+              "p10": -0.453,
+              "p90": -0.362,
               "n": 6,
               "consistent_across_views": false
             },
             "impact": {
-              "median": -0.295,
-              "p10": -0.406,
-              "p90": -0.216,
+              "median": -0.254,
+              "p10": -0.365,
+              "p90": -0.186,
               "n": 6,
               "consistent_across_views": false
+            },
+            "takeback_max": {
+              "median": -0.066,
+              "p10": -0.16,
+              "p90": -0.005,
+              "n": 6,
+              "consistent_across_views": true
             }
           }
         },
@@ -434,15 +452,29 @@
             }
           }
         },
+        "knee_load": {
+          "unit": "degrees",
+          "definition": "median over the unit turn to the racket drop of the smaller of the two knee angles",
+          "reliability": "consistent_across_views",
+          "phases": {
+            "unit_turn_to_racket_drop": {
+              "median": 137.736,
+              "p10": 131.38,
+              "p90": 140.512,
+              "n": 6,
+              "consistent_across_views": true
+            }
+          }
+        },
         "trunk_lean": {
           "unit": "degrees",
-          "definition": "3D angle between the hip-to-shoulder line and vertical",
+          "definition": "3D angle between the hip-to-shoulder line and the body's own vertical (median direction at rest)",
           "reliability": "consistent_across_views",
           "phases": {
             "impact": {
-              "median": 9.35,
-              "p10": 4.811,
-              "p90": 12.35,
+              "median": 7.824,
+              "p10": 3.416,
+              "p90": 9.654,
               "n": 6,
               "consistent_across_views": true
             }
@@ -454,9 +486,9 @@
           "reliability": "occlusion_prone",
           "phases": {
             "finish": {
-              "median": 0.081,
-              "p10": 0.042,
-              "p90": 0.21,
+              "median": -0.053,
+              "p10": -0.076,
+              "p90": 0.087,
               "n": 6
             }
           }
@@ -563,8 +595,8 @@
             "ready": 28.25,
             "unit_turn": 28.417,
             "racket_drop": 28.5,
-            "impact": 28.667,
-            "early_follow": 28.958,
+            "impact": 28.708,
+            "early_follow": 29.0,
             "follow_through_peak": 29.292,
             "finish": 29.292,
             "window_end": 30.583
@@ -576,7 +608,7 @@
             "ready": 30.583,
             "unit_turn": 30.958,
             "racket_drop": 31.042,
-            "impact": 31.25,
+            "impact": 31.292,
             "early_follow": 31.583,
             "follow_through_peak": 31.917,
             "finish": 31.917,
@@ -589,7 +621,7 @@
             "ready": 33.083,
             "unit_turn": 33.25,
             "racket_drop": 33.292,
-            "impact": 33.542,
+            "impact": 33.583,
             "early_follow": 33.833,
             "follow_through_peak": 34.125,
             "finish": 34.125,
@@ -684,9 +716,9 @@
               "consistent_across_views": false
             },
             "impact": {
-              "median": 131.1,
-              "p10": 130.679,
-              "p90": 135.657,
+              "median": 130.78,
+              "p10": 128.691,
+              "p90": 133.727,
               "n": 7,
               "consistent_across_views": false
             }
@@ -694,29 +726,36 @@
         },
         "leading_elbow_height": {
           "unit": "torso_lengths",
-          "definition": "leading elbow relative to the leading shoulder, positive = above",
+          "definition": "leading elbow relative to the leading shoulder, positive = above; takeback_max is the highest from the unit turn to impact",
           "reliability": "partly_consistent_across_views",
           "phases": {
             "unit_turn": {
-              "median": -0.169,
-              "p10": -0.217,
-              "p90": -0.132,
+              "median": -0.137,
+              "p10": -0.172,
+              "p90": -0.09,
               "n": 7,
               "consistent_across_views": true
             },
             "racket_drop": {
-              "median": -0.206,
-              "p10": -0.246,
-              "p90": -0.156,
+              "median": -0.185,
+              "p10": -0.228,
+              "p90": -0.16,
               "n": 7,
               "consistent_across_views": false
             },
             "impact": {
-              "median": -0.449,
-              "p10": -0.485,
-              "p90": -0.439,
+              "median": -0.439,
+              "p10": -0.474,
+              "p90": -0.414,
               "n": 7,
               "consistent_across_views": false
+            },
+            "takeback_max": {
+              "median": -0.118,
+              "p10": -0.172,
+              "p90": -0.09,
+              "n": 7,
+              "consistent_across_views": true
             }
           }
         },
@@ -741,8 +780,8 @@
             },
             "impact": {
               "median": 160.277,
-              "p10": 157.007,
-              "p90": 162.34,
+              "p10": 157.157,
+              "p90": 162.02,
               "n": 7,
               "consistent_across_views": true
             }
@@ -769,8 +808,8 @@
             },
             "impact": {
               "median": 153.803,
-              "p10": 148.894,
-              "p90": 158.543,
+              "p10": 149.383,
+              "p90": 157.0,
               "n": 7,
               "consistent_across_views": false
             }
@@ -797,22 +836,36 @@
             },
             "impact": {
               "median": 153.803,
-              "p10": 148.894,
-              "p90": 158.543,
+              "p10": 149.383,
+              "p90": 157.0,
               "n": 7,
               "consistent_across_views": false
             }
           }
         },
+        "knee_load": {
+          "unit": "degrees",
+          "definition": "median over the unit turn to the racket drop of the smaller of the two knee angles",
+          "reliability": "consistent_across_views",
+          "phases": {
+            "unit_turn_to_racket_drop": {
+              "median": 145.199,
+              "p10": 142.407,
+              "p90": 148.617,
+              "n": 7,
+              "consistent_across_views": true
+            }
+          }
+        },
         "trunk_lean": {
           "unit": "degrees",
-          "definition": "3D angle between the hip-to-shoulder line and vertical",
+          "definition": "3D angle between the hip-to-shoulder line and the body's own vertical (median direction at rest)",
           "reliability": "consistent_across_views",
           "phases": {
             "impact": {
-              "median": 7.563,
-              "p10": 5.8,
-              "p90": 9.192,
+              "median": 14.141,
+              "p10": 9.548,
+              "p90": 16.969,
               "n": 7,
               "consistent_across_views": true
             }
@@ -824,9 +877,9 @@
           "reliability": "occlusion_prone",
           "phases": {
             "finish": {
-              "median": -0.329,
-              "p10": -0.453,
-              "p90": -0.27,
+              "median": -0.395,
+              "p10": -0.514,
+              "p90": -0.363,
               "n": 7
             }
           }
@@ -851,8 +904,8 @@
               "consistent_across_views": false
             },
             "impact": {
-              "median": 1.573,
-              "p10": 1.4,
+              "median": 1.548,
+              "p10": 1.319,
               "p90": 1.616,
               "n": 7,
               "consistent_across_views": true
@@ -865,9 +918,9 @@
           "reliability": "view_dependent_image",
           "phases": {
             "impact": {
-              "median": 0.371,
-              "p10": 0.336,
-              "p90": 0.411,
+              "median": 0.372,
+              "p10": 0.341,
+              "p90": 0.416,
               "n": 7
             }
           }

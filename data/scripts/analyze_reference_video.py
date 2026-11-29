@@ -44,6 +44,7 @@ FRAMING_MIN_BODY_HEIGHT = 0.35
 TURN_SEARCH_BEFORE_START_S = 1.0   # the unit turn may start before the segmentation window
 READY_MAX_BEFORE_TURN_S = 1.0
 HEAD_WINDOW_S = 0.1                # head stability: impact +/- this
+ELBOW_MIN_VISIBILITY = 0.3         # TechniqueConfig.elbowVisibilityThreshold
 LEADING = dict(shoulder=12, elbow=14, wrist=16, hip=24, knee=26, ankle=28)
 TRAILING = dict(shoulder=11, elbow=13, wrist=15, hip=23, knee=25, ankle=27)
 
@@ -153,19 +154,50 @@ def estimate_view(df, rest, aspect):
     }
 
 
-def phases(df, coordinate, swing, previous_end, shoulders_yaw, in_position, cfg, rules):
-    """Measured phase frames of one swing, in chronological order."""
+def raw_coordinate(track, smoothed):
+    """The swing coordinate before smoothing (same axis and sign), as the app differentiates it."""
+    ok = ~np.isnan(track[:, 0])
+    centred = track[ok] - track[ok].mean(axis=0)
+    _, _, vt = np.linalg.svd(centred, full_matrices=False)
+    raw = np.full(len(track), np.nan)
+    raw[ok] = centred @ vt[0]
+    index = np.arange(len(raw))
+    good = ~np.isnan(raw)
+    filled = np.interp(index, index[good], raw[good])
+    both = good & ~np.isnan(smoothed)
+    if np.dot(filled[both], smoothed[both]) < 0:
+        filled = -filled
+    filled[~good] = np.nan
+    return filled
+
+
+def coordinates(df, cfg, rules):
+    """Smoothed swing coordinate (segmentation) and the raw one (impact), as in the app."""
+    mask = rules.in_position(df, cfg)
+    pose = world(df, LEADING["wrist"])
+    track = rules.clean_track(pose, np.where(mask, df["image_16_visibility"].fillna(0), 0.0), rules.torso_length(df), cfg)
+    smoothed = rules.swing_coordinate(track, cfg, rules.trailing_side(df, mask, cfg))
+    return smoothed, raw_coordinate(track, smoothed)
+
+
+def phases(df, coordinate, swing, previous_end, shoulders_yaw, in_position, cfg, rules, impact_coordinate=None):
+    """Measured phase frames of one swing, in chronological order.
+
+    The impact is the steepest rise of the unsmoothed coordinate when it is given, as in the app
+    (MotionMetricsEngine differentiates the raw projection): the elbow height changes fast around
+    impact, and the smoothed coordinate put the impact a frame later.
+    """
     start, peak, window_end = swing
-    impact = rules.impact_moment(coordinate, swing, c=cfg)
+    impact = rules.impact_moment(coordinate if impact_coordinate is None else impact_coordinate, swing, c=cfg)
     # Unit turn: shoulders farthest from where they end at the follow-through peak.
-    turn_from = max(0, previous_end, start - int(TURN_SEARCH_BEFORE_START_S * FPS))
+    turn_from = max(0, previous_end, start - int(TURN_SEARCH_BEFORE_START_S * cfg["fps"]))
     away = np.abs(shoulders_yaw[turn_from:impact + 1] - shoulders_yaw[peak])
     unit_turn = turn_from + int(np.nanargmax(away))
     # Racket drop: lowest point of the swing coordinate between the unit turn and impact.
     drop = unit_turn + int(np.nanargmin(coordinate[unit_turn:impact + 1]))
     # Ready: rest between the previous swing's recovery and the unit turn, with the player in position
     # (the first swing of a scene may follow an intro shot).
-    ready = max(0, previous_end, unit_turn - int(READY_MAX_BEFORE_TURN_S * FPS))
+    ready = max(0, previous_end, unit_turn - int(READY_MAX_BEFORE_TURN_S * cfg["fps"]))
     while ready < unit_turn and not in_position[ready]:
         ready += 1
     early_follow = (impact + peak) // 2
@@ -183,7 +215,34 @@ def phases(df, coordinate, swing, previous_end, shoulders_yaw, in_position, cfg,
     }
 
 
-def swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cfg, rules):
+def rest_up(df, rest):
+    """The body's own vertical: median direction of the hips-to-shoulders line at rest.
+
+    MediaPipe world axes follow the camera, so a phone tilted on its tripod tilts the world
+    vertical too (live test 28.11.2026: 15° forward lean for the whole session).  Measuring the
+    lean from the user's own standing posture removes the camera tilt; a lean during the swing
+    stays visible.  None when there are no rest frames (then world vertical is used).
+    """
+    trunk = (world(df, 11) + world(df, 12)) / 2 - (world(df, 23) + world(df, 24)) / 2
+    # Same frames as the app (TechniqueCheck.frame): shoulders and hips visible.
+    trunk = trunk[np.asarray(rest, dtype=bool) & visible(df, (11, 12, 23, 24), 0.5)]
+    trunk = trunk[~np.isnan(trunk).any(axis=1)]
+    if len(trunk) == 0:
+        return None
+    unit = trunk / np.linalg.norm(trunk, axis=1, keepdims=True)
+    up = np.median(unit, axis=0)
+    return up / np.linalg.norm(up)
+
+
+def rest_mask(mask, windows):
+    """In position and outside every swing window."""
+    rest = np.asarray(mask, dtype=bool).copy()
+    for start, _, window_end in windows:
+        rest[start:window_end + 1] = False
+    return rest
+
+
+def swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cfg, rules, up=None):
     vis = cfg["vis_thr"]
     lead, trail = LEADING, TRAILING
     mid_shoulders = (world(df, 11) + world(df, 12)) / 2
@@ -194,16 +253,20 @@ def swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cf
         "trailing_knee": angle(world(df, trail["hip"]), world(df, trail["knee"]), world(df, trail["ankle"])),
     }
     trunk = mid_shoulders - mid_hips
-    trunk_lean = np.degrees(np.arccos(np.clip(np.abs(trunk[:, 1]) / np.linalg.norm(trunk, axis=1), 0, 1)))
-    # Positive = above: world y points down.
-    elbow_height = (world(df, lead["shoulder"])[:, 1] - world(df, lead["elbow"])[:, 1]) / torso
-    wrist_height = (mid_shoulders[:, 1] - world(df, lead["wrist"])[:, 1]) / torso
+    vertical = np.array([0.0, -1.0, 0.0]) if up is None else up
+    trunk_lean = np.degrees(np.arccos(np.clip(np.abs(trunk @ vertical) / np.linalg.norm(trunk, axis=1), 0, 1)))
+    # Heights along the body's own vertical (points up, i.e. negative world y), positive = above.
+    elbow_height = ((world(df, lead["elbow"]) - world(df, lead["shoulder"])) @ vertical) / torso
+    wrist_height = ((world(df, lead["wrist"]) - mid_shoulders) @ vertical) / torso
     stance = (np.linalg.norm(world(df, 27) - world(df, 28), axis=1)
               / np.linalg.norm(world(df, 11) - world(df, 12), axis=1))
     image_torso_length = np.nanmedian(image_torso(df, aspect))
     nose = np.c_[df.image_0_x.values * aspect, df.image_0_y.values]
 
-    arm_ok = visible(df, (lead["shoulder"], lead["elbow"], lead["wrist"]), vis)
+    # The elbow's visibility often hovers around 0.5 in a half-turned view (live test 29.11.2026:
+    # 0.33-0.6 on a clearly visible lowered elbow); 0.3 as in FramingCheck.  An elbow hidden
+    # behind the trunk stays mostly below it and is not measured.
+    arm_ok = visible(df, (lead["shoulder"], lead["elbow"], lead["wrist"]), ELBOW_MIN_VISIBILITY)
     leg_ok = {
         "leading_knee": visible(df, (lead["hip"], lead["knee"], lead["ankle"]), vis),
         "trailing_knee": visible(df, (trail["hip"], trail["knee"], trail["ankle"]), vis),
@@ -217,10 +280,15 @@ def swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cf
         values = [series[i] for i in span if ok[i] and not np.isnan(series[i])]
         return round(float(np.mean(values)), 4) if len(values) * 2 > len(span) else None
 
+    def span_max(series, ok, first, last):
+        """Maximum over first..last of the valid frames; None unless more than half are valid."""
+        values = [series[i] for i in range(first, last + 1) if ok[i] and not np.isnan(series[i])]
+        return round(float(max(values)), 4) if len(values) * 2 > last - first + 1 else None
+
     start, peak, window_end = swing
-    around_peak = slice(max(0, peak - int(cfg["shoulder_pre_s"] * FPS)),
-                        min(len(shoulders_yaw), peak + int(cfg["shoulder_post_s"] * FPS) + 1))
-    head_radius = int(round(HEAD_WINDOW_S * FPS))
+    around_peak = slice(max(0, peak - int(cfg["shoulder_pre_s"] * cfg["fps"])),
+                        min(len(shoulders_yaw), peak + int(cfg["shoulder_post_s"] * cfg["fps"]) + 1))
+    head_radius = int(round(HEAD_WINDOW_S * cfg["fps"]))
     head_span = slice(max(0, frames["impact"] - head_radius), frames["impact"] + head_radius + 1)
     head_path = nose[head_span]
     head_ok = visible(df, (0,), vis)[head_span]
@@ -236,7 +304,10 @@ def swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cf
             for phase in ("unit_turn", "racket_drop", "impact")
         },
         "leading_elbow_height": {
-            phase: at(elbow_height, arm_ok, frames[phase]) for phase in ("unit_turn", "racket_drop", "impact")
+            **{phase: at(elbow_height, arm_ok, frames[phase]) for phase in ("unit_turn", "racket_drop", "impact")},
+            # Highest elbow from the unit turn to impact: a learner lifts the elbow later in the
+            # takeback than at the shoulder-turn extreme (live test 28.11.2026).
+            "takeback_max": span_max(elbow_height, arm_ok, frames["unit_turn"], frames["impact"]),
         },
         "trunk_lean_degrees": {"impact": at(trunk_lean, body_ok, frames["impact"])},
         "finish_wrist_height": {"finish": at(wrist_height, arm_ok, frames["finish"])},
@@ -260,6 +331,15 @@ def swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cf
         if any(out[k][phase] is not None for k in ("leading_knee_angle", "trailing_knee_angle")) else None
         for phase in ("unit_turn", "racket_drop", "impact")
     }
+    # Knee load: median of the more bent knee from the unit turn to the racket drop.  Robust to the
+    # exact phase frame, which moves by a few frames between the offline and the live analysis
+    # (a minimum over the span picks single-frame dips and differs between the views by 10°).
+    load_span = range(frames["unit_turn"], frames["racket_drop"] + 1)
+    bent = [min(v for v in (knees["leading_knee"][i] if leg_ok["leading_knee"][i] else np.nan,
+                            knees["trailing_knee"][i] if leg_ok["trailing_knee"][i] else np.nan) if not np.isnan(v))
+            if leg_ok["leading_knee"][i] or leg_ok["trailing_knee"][i] else None for i in load_span]
+    valid = [v for v in bent if v is not None]
+    out["knee_load_angle"] = {"unit_turn_to_racket_drop": round(float(np.median(valid)), 4) if len(valid) * 2 > len(bent) else None}
     if out["shoulder_hip_separation_degrees"] is not None:
         out["shoulder_hip_separation_degrees"] = round(out["shoulder_hip_separation_degrees"], 3)
     return out
@@ -287,6 +367,7 @@ def analyse_scene(name, begin, end, all_frames, aspect, rules):
         return result
     track = rules.clean_track(pose, np.where(mask, df["image_16_visibility"].fillna(0), 0.0), torso, cfg)
     coordinate = rules.swing_coordinate(track, cfg, rules.trailing_side(df, mask, cfg))
+    unsmoothed = raw_coordinate(track, coordinate)
     windows = rules.detect_swings(coordinate, cfg)
     reason = {swing: None if rules.is_complete(swing, coordinate, cfg) else "truncated" for swing in windows}
     full = [swing for swing in windows if reason[swing] is None]
@@ -296,23 +377,24 @@ def analyse_scene(name, begin, end, all_frames, aspect, rules):
             if speed < cfg["min_speed_frac"] * np.median(speeds):
                 reason[swing] = "slow"
     shoulders_yaw, hips_yaw = line_yaw(df, 11, 12), line_yaw(df, 23, 24)
-    rest = mask.copy()
-    for start, _, window_end in windows:
-        rest[start:window_end + 1] = False
+    rest = rest_mask(mask, windows)
     result["measured_view"] = estimate_view(df, rest, aspect)
+    up = rest_up(df, rest)
+    if up is not None:
+        result["rest_trunk_tilt_degrees"] = round(float(np.degrees(np.arccos(abs(up[1])))), 2)
 
     seconds = lambda index: round(begin + float(df.timestamp_us.iloc[index] - df.timestamp_us.iloc[0]) / 1e6, 3)
     issues = framing(df)
     rendered, previous_end = [], 0
     for number, swing in enumerate(windows, 1):
-        frames = phases(df, coordinate, swing, previous_end, shoulders_yaw, mask, cfg, rules)
+        frames = phases(df, coordinate, swing, previous_end, shoulders_yaw, mask, cfg, rules, unsmoothed)
         previous_end = swing[2]
         rendered.append({
             "number": number,
             "classification": reason[swing] or "candidate",
             "frames": frames,
             "times_s": {phase: seconds(index) for phase, index in frames.items()},
-            "features": swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cfg, rules),
+            "features": swing_features(df, frames, swing, shoulders_yaw, hips_yaw, torso, aspect, cfg, rules, up),
         })
     result.update(
         in_position_fraction=round(float(mask.mean()), 4),
@@ -349,6 +431,7 @@ def main():
             "stance_width": "3D ankle distance / 3D shoulder width",
             "head_displacement": f"max image nose shift within impact +/- {HEAD_WINDOW_S} s, image torso lengths",
             "angles": "3D world angles, degrees, 180 = straight",
+            "trunk_lean": "angle to the body's own vertical: median hips-to-shoulders direction at rest (removes camera tilt)",
         },
         "scenes": [analyse_scene(*scene, all_frames, args.aspect, rules) for scene in SCENES],
     }

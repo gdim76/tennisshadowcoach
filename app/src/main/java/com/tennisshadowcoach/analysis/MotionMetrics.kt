@@ -149,6 +149,28 @@ enum class SwingCorrection(val title: String, val advice: String, val spoken: St
         "Нет разворота плеч",
         "Начни замах с разворота плеч и корпуса боком к сетке, а не только рукой.",
         "Нет замаха. Разверни плечи."
+    ),
+
+    // M5: comparison with the reference template (TechniqueCheck), in kinematic-chain order.
+    STRAIGHT_KNEES(
+        "Ноги почти прямые",
+        "При развороте согни колени: движение начинается от опоры, ноги разгибаются и направляют тело к мячу.",
+        "Согни колени."
+    ),
+    TRUNK_LEAN(
+        "Сильный наклон корпуса",
+        "В момент удара держи корпус ближе к вертикали, центр массы над опорой.",
+        "Корпус ровнее."
+    ),
+    ELBOW_LOW(
+        "Локоть низко в замахе",
+        "При развороте уводи ракетку с локтем в стороне от корпуса, чуть ниже плеча, а не прижатым к поясу.",
+        "Подними локоть."
+    ),
+    ELBOW_HIGH(
+        "Локоть высоко в замахе",
+        "При развороте не задирай локоть выше плеча: замах компактный, локоть чуть ниже плеча.",
+        "Опусти локоть."
     )
 }
 
@@ -204,7 +226,10 @@ object MotionMetricsEngine {
         frames: List<PoseFrame>,
         leadingHand: LeadingHand,
         config: MetricsConfig = MetricsConfig(),
-        imageAspect: Float = 16f / 9f
+        imageAspect: Float = 16f / 9f,
+        /** M5 reference; null keeps the analysis to the shoulder-turn correction only. */
+        template: ReferenceTemplate? = null,
+        techniqueConfig: TechniqueConfig = TechniqueConfig()
     ): MotionAnalysis {
         if (frames.isEmpty()) return MotionAnalysis(
             emptyList(), emptyList(), emptyList(), emptyMap(),
@@ -229,7 +254,7 @@ object MotionMetricsEngine {
             frames.indices.count { rawMetricIsValid(frames[it], metric, leadingHand, config) }
                 .toFloat() / frames.size
         }
-        val segmentation = segmentSwings(frames, leadingHand, config)
+        val segmentation = segmentSwings(frames, leadingHand, config, template, techniqueConfig)
         val swingMetrics = segmentation.complete.map { segment ->
             SwingMetrics(
                 segment = segment,
@@ -429,7 +454,13 @@ object MotionMetricsEngine {
     )
 
     /** Kotlin port of swing_segmentation_reference.py in the repository root. */
-    private fun segmentSwings(frames: List<PoseFrame>, hand: LeadingHand, config: MetricsConfig): Segmentation {
+    private fun segmentSwings(
+        frames: List<PoseFrame>,
+        hand: LeadingHand,
+        config: MetricsConfig,
+        template: ReferenceTemplate? = null,
+        techniqueConfig: TechniqueConfig = TechniqueConfig()
+    ): Segmentation {
         val wrist = if (hand == LeadingHand.RIGHT) 16 else 15
         val torso = medianTorsoLength(frames.map { it.worldLandmarks }) ?: return Segmentation(emptyList(), emptyList(), List(frames.size) { null }, null, null)
         // MediaPipe world coordinates are hip-centred in the usual case; subtracting the
@@ -486,14 +517,28 @@ object MotionMetricsEngine {
         val lastValid = coordinate.indexOfLast { it != null }
         val tailFrames = (config.trailingPeakExclusionSeconds * config.segmentationFps).toInt()
         val yaw = ShoulderTurn.yawSeries(frames.map { it.worldLandmarks })
-        val bounded = all.map { segment ->
+        val technique = template?.let {
+            val torsoLength = medianTorsoLength(frames.map { frame -> frame.worldLandmarks })
+            frames.map { frame -> TechniqueCheck.frame(frame.landmarks, frame.worldLandmarks, hand, torsoLength, techniqueConfig) }
+        }
+        val timestamps = frames.map { it.timestampUs }
+        val up = technique?.let {
+            val inPosition = inPositionMask(frames, config)
+            val rest = frames.indices.filter { index -> inPosition[index] && all.none { index in it.startFrame..it.endFrame } }
+            TechniqueCheck.restUp(it, rest)
+        }
+        val bounded = all.mapIndexed { number, segment ->
             val turn = ShoulderTurn.turnDegrees(yaw, segment.peakFrame, config.shoulderTurnBeforeFrames, config.shoulderTurnAfterFrames)
+            val techniqueCorrections = if (template != null && technique != null && segment.impactFrame != null) {
+                val previousEnd = if (number > 0) all[number - 1].endFrame else 0
+                TechniqueCheck.phases(coordinate, yaw, timestamps, segment.startFrame, segment.peakFrame, segment.impactFrame, previousEnd, techniqueConfig)
+                    ?.let { phases -> TechniqueCheck.corrections(technique, phases, template, techniqueConfig, up) }
+                    .orEmpty()
+            } else emptyList()
             segment.copy(
                 truncated = segment.startFrame <= firstValid || segment.peakFrame >= lastValid - tailFrames,
                 shoulderTurnDegrees = turn,
-                corrections = listOfNotNull(
-                    SwingCorrection.NO_SHOULDER_TURN.takeIf { turn != null && turn < config.minShoulderTurnDegrees }
-                )
+                corrections = TechniqueCheck.ordered(turn != null && turn < config.minShoulderTurnDegrees, techniqueCorrections)
             )
         }
         val speeds = bounded.filterNot { it.truncated }.mapNotNull { it.impactCoordinateSpeed }
@@ -720,6 +765,13 @@ object MotionMetricsEngine {
         if (directions.isEmpty()) return null
         val mean = meanVec(directions)
         return mean.length().takeIf { it > EPSILON }?.let { mean / it }
+    }
+
+    /** The offline smoothing of the swing coordinate, for the live tracker's phase search. */
+    internal fun smoothCoordinate(values: List<Float?>, config: MetricsConfig): List<Float?> {
+        val filled = interpolateAll(values) ?: return values
+        val smoothed = savitzkyGolayReference(filled, config.swingCoordinateSmoothingWindowFrames)
+        return values.indices.map { index -> smoothed[index].takeIf { values[index] != null } }
     }
 
     private fun savitzkyGolayReference(values: List<Float>, requestedWindow: Int): List<Float> {
