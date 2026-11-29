@@ -7,5 +7,10 @@
   "manual_counts": {
     "with_pauses": 8,
     "continuous": null
-  }
+  },
+  "expected_technique_corrections": {
+    "ELBOW_LOW": 8,
+    "STRAIGHT_KNEES": 6
+  },
+  "expected_technique_corrections_note": "M5: all corrections per counted swing against the reference template, counted by type (TechniqueCheck / compare_with_reference.py --counts-json; knees 10°, trunk 10° against the body vertical at rest, elbow 0.1 torso at the highest point from the unit turn to impact). Measured, not hand-labelled; Kotlin and Python agree."
 }

@@ -1,0 +1,931 @@
+{
+  "schema_version": "tennis-shadow-coach.reference-template/v2",
+  "template_id": "forehand_intuitive_tennis_slow_motion",
+  "status": "approved_reference_data_only",
+  "stroke": "forehand",
+  "leading_hand": "right",
+  "created": "2026-11-28",
+  "source": {
+    "title": "Forehand Slow Motion - Front, Back, And Side View",
+    "author": "Intuitive Tennis",
+    "local_filename": "Forehand_all_view.mp4",
+    "rights": "External video. The owner is responsible for lawful local use; the video is not committed.",
+    "sha256": "22c6146308f17dba3079dbff97ab6ffd9b4a9954b1692db5024f277b6d76234c"
+  },
+  "extraction": {
+    "pose_model_asset": "pose_landmarker_lite.task",
+    "python_mediapipe_version": "1.2.3",
+    "video_fps": 24.0,
+    "pose_pipeline_comparison_to_android": "not_yet_verified",
+    "segmentation": "swing_segmentation_reference.py with fps 24, Savitzky-Golay window 9",
+    "generated_by": "data/scripts/analyze_reference_video.py + data/scripts/build_reference_template.py"
+  },
+  "conventions": {
+    "heights": "torso lengths, positive = above the reference point",
+    "leading_elbow_height": "leading elbow relative to the leading shoulder",
+    "finish_wrist_height": "leading wrist relative to the shoulder midpoint",
+    "stance_width": "3D ankle distance / 3D shoulder width",
+    "head_displacement": "max image nose shift within impact +/- 0.1 s, image torso lengths",
+    "angles": "3D world angles, degrees, 180 = straight",
+    "trunk_lean": "angle to the body's own vertical: median hips-to-shoulders direction at rest (removes camera tilt)"
+  },
+  "phase_definitions": {
+    "ready": "End of the previous swing window (hand back at rest), at most 1 s before the unit turn.",
+    "unit_turn": "Shoulder line farthest from its follow-through orientation, searched from 1 s before the window to impact.",
+    "racket_drop": "Lowest point of the swing coordinate between the unit turn and impact.",
+    "impact": "Maximum derivative of the swing coordinate before its peak (app rule); within 1 frame of the visible ball contact on S1 swing 2.",
+    "early_follow": "Midpoint between impact and the follow-through peak.",
+    "follow_through_peak": "Peak of the swing coordinate.",
+    "finish": "Same frame as the follow-through peak: checked frame by frame on S1 and S2; later frames are recovery."
+  },
+  "comparison_rules": {
+    "view_matching": "Compare only with the view whose measured_view matches the app's ViewEstimate of the user.",
+    "measured_view_note": "The app's ViewEstimate uses |yaw| and cannot tell front from back.",
+    "thresholds": "Reference ranges are not user-facing pass/fail limits until M5 comparison validation.",
+    "reliability": "Use for corrections only metrics marked consistent_across_views; others need validation on the owner's data first.",
+    "coach_priority": "Coach guidance overrides this external reference.",
+    "one_correction": "Not implemented in this data-only stage."
+  },
+  "cross_view_consistency": {
+    "leading_elbow_angle.unit_turn": {
+      "difference": 8.734,
+      "tolerance": 10.0,
+      "consistent": true
+    },
+    "leading_elbow_angle.racket_drop": {
+      "difference": 10.07,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "leading_elbow_angle.impact": {
+      "difference": 11.756,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "leading_elbow_height.unit_turn": {
+      "difference": -0.071,
+      "tolerance": 0.15,
+      "consistent": true
+    },
+    "leading_elbow_height.racket_drop": {
+      "difference": 0.233,
+      "tolerance": 0.15,
+      "consistent": false
+    },
+    "leading_elbow_height.impact": {
+      "difference": -0.185,
+      "tolerance": 0.15,
+      "consistent": false
+    },
+    "leading_elbow_height.takeback_max": {
+      "difference": -0.052,
+      "tolerance": 0.15,
+      "consistent": true
+    },
+    "leading_knee_angle.unit_turn": {
+      "difference": 14.087,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "leading_knee_angle.racket_drop": {
+      "difference": 15.553,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "leading_knee_angle.impact": {
+      "difference": 6.082,
+      "tolerance": 10.0,
+      "consistent": true
+    },
+    "trailing_knee_angle.unit_turn": {
+      "difference": -15.208,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "trailing_knee_angle.racket_drop": {
+      "difference": -18.568,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "trailing_knee_angle.impact": {
+      "difference": 19.397,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "most_bent_knee_angle.unit_turn": {
+      "difference": 1.273,
+      "tolerance": 10.0,
+      "consistent": true
+    },
+    "most_bent_knee_angle.racket_drop": {
+      "difference": 5.493,
+      "tolerance": 10.0,
+      "consistent": true
+    },
+    "most_bent_knee_angle.impact": {
+      "difference": 19.397,
+      "tolerance": 10.0,
+      "consistent": false
+    },
+    "knee_load.unit_turn_to_racket_drop": {
+      "difference": 7.463,
+      "tolerance": 10.0,
+      "consistent": true
+    },
+    "trunk_lean.impact": {
+      "difference": 6.317,
+      "tolerance": 10.0,
+      "consistent": true
+    },
+    "stance_width.ready": {
+      "difference": -0.154,
+      "tolerance": 0.2,
+      "consistent": true
+    },
+    "stance_width.racket_drop": {
+      "difference": -0.6,
+      "tolerance": 0.2,
+      "consistent": false
+    },
+    "stance_width.impact": {
+      "difference": 0.079,
+      "tolerance": 0.2,
+      "consistent": true
+    }
+  },
+  "deferred_features": {
+    "contact_ahead_of_body": "The ball and racket are not tracked; a body-forward axis is not validated across these views.",
+    "pelvis_leads_shoulders": "The exact temporal order requires a repeatability study before it becomes a correction rule."
+  },
+  "views": [
+    {
+      "id": "front_45",
+      "label": "Спереди под 45° (по корту)",
+      "source_scene": "S1_front_regular",
+      "measured_view": {
+        "view": "half_turned",
+        "hip_yaw_degrees": 36.0,
+        "shoulder_yaw_degrees": 46.6,
+        "image_shoulder_width_to_torso": 0.421,
+        "camera_side": "trailing",
+        "rest_frames": 218
+      },
+      "quality": {
+        "static_camera": true,
+        "pose_frame_fraction": 0.8523,
+        "full_body_frame_fraction": 0.849,
+        "framing_issues": {
+          "ok": 0.849,
+          "no_person": 0.1477,
+          "too_far": 0.0034
+        },
+        "valid_fraction_median": {
+          "leading_arm": 1.0,
+          "leading_knee": 1.0,
+          "trailing_knee": 1.0,
+          "feet": 1.0,
+          "head": 1.0
+        },
+        "approved_by_owner": true
+      },
+      "approved_sample_count": 6,
+      "approved_peak_seconds": [
+        11.083,
+        13.375,
+        15.625,
+        17.875,
+        20.125,
+        22.5
+      ],
+      "swings": [
+        {
+          "peak_s": 11.083,
+          "phase_times_s": {
+            "ready": 9.625,
+            "unit_turn": 10.5,
+            "racket_drop": 10.583,
+            "impact": 10.75,
+            "early_follow": 10.917,
+            "follow_through_peak": 11.083,
+            "finish": 11.083,
+            "window_end": 11.917
+          }
+        },
+        {
+          "peak_s": 13.375,
+          "phase_times_s": {
+            "ready": 11.917,
+            "unit_turn": 12.542,
+            "racket_drop": 12.792,
+            "impact": 12.958,
+            "early_follow": 13.167,
+            "follow_through_peak": 13.375,
+            "finish": 13.375,
+            "window_end": 14.167
+          }
+        },
+        {
+          "peak_s": 15.625,
+          "phase_times_s": {
+            "ready": 14.167,
+            "unit_turn": 14.708,
+            "racket_drop": 15.0,
+            "impact": 15.167,
+            "early_follow": 15.375,
+            "follow_through_peak": 15.625,
+            "finish": 15.625,
+            "window_end": 16.333
+          }
+        },
+        {
+          "peak_s": 17.875,
+          "phase_times_s": {
+            "ready": 16.333,
+            "unit_turn": 17.0,
+            "racket_drop": 17.292,
+            "impact": 17.458,
+            "early_follow": 17.667,
+            "follow_through_peak": 17.875,
+            "finish": 17.875,
+            "window_end": 18.792
+          }
+        },
+        {
+          "peak_s": 20.125,
+          "phase_times_s": {
+            "ready": 18.792,
+            "unit_turn": 19.208,
+            "racket_drop": 19.625,
+            "impact": 19.75,
+            "early_follow": 19.917,
+            "follow_through_peak": 20.125,
+            "finish": 20.125,
+            "window_end": 21.083
+          }
+        },
+        {
+          "peak_s": 22.5,
+          "phase_times_s": {
+            "ready": 21.083,
+            "unit_turn": 21.625,
+            "racket_drop": 21.917,
+            "impact": 22.042,
+            "early_follow": 22.25,
+            "follow_through_peak": 22.5,
+            "finish": 22.5,
+            "window_end": 23.417
+          }
+        }
+      ],
+      "reliability": "experimental_external_reference",
+      "metrics": {
+        "shoulder_turn": {
+          "unit": "degrees",
+          "definition": "p95-p5 of shoulder-line yaw from 1.2 s before to 0.1 s after the follow-through peak",
+          "reliability": "view_dependent_depth",
+          "phases": {
+            "around_follow_through_peak": {
+              "median": 154.029,
+              "p10": 146.952,
+              "p90": 160.856,
+              "n": 6
+            }
+          }
+        },
+        "shoulder_hip_separation": {
+          "unit": "degrees",
+          "definition": "p95-p5 of (shoulder yaw - hip yaw) in the same window",
+          "reliability": "view_dependent_depth",
+          "phases": {
+            "around_follow_through_peak": {
+              "median": 36.582,
+              "p10": 34.061,
+              "p90": 40.307,
+              "n": 6
+            }
+          }
+        },
+        "leading_elbow_angle": {
+          "unit": "degrees",
+          "definition": "3D angle shoulder-elbow-wrist, 180 = straight; impact is the mean of impact +/- 2 frames as in the app",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": 118.318,
+              "p10": 111.366,
+              "p90": 125.359,
+              "n": 6,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": 124.247,
+              "p10": 112.944,
+              "p90": 129.174,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 119.024,
+              "p10": 116.094,
+              "p90": 121.333,
+              "n": 6,
+              "consistent_across_views": false
+            }
+          }
+        },
+        "leading_elbow_height": {
+          "unit": "torso_lengths",
+          "definition": "leading elbow relative to the leading shoulder, positive = above; takeback_max is the highest from the unit turn to impact",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": -0.066,
+              "p10": -0.212,
+              "p90": -0.005,
+              "n": 6,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": -0.418,
+              "p10": -0.453,
+              "p90": -0.362,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": -0.254,
+              "p10": -0.365,
+              "p90": -0.186,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "takeback_max": {
+              "median": -0.066,
+              "p10": -0.16,
+              "p90": -0.005,
+              "n": 6,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "leading_knee_angle": {
+          "unit": "degrees",
+          "definition": "3D angle hip-knee-ankle of the racket-side leg, 180 = straight",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": 142.527,
+              "p10": 131.666,
+              "p90": 146.22,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "racket_drop": {
+              "median": 140.153,
+              "p10": 137.656,
+              "p90": 141.688,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 154.195,
+              "p10": 150.91,
+              "p90": 155.59,
+              "n": 6,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "trailing_knee_angle": {
+          "unit": "degrees",
+          "definition": "3D angle hip-knee-ankle of the other leg, 180 = straight",
+          "reliability": "view_dependent_3d",
+          "phases": {
+            "unit_turn": {
+              "median": 159.008,
+              "p10": 155.622,
+              "p90": 167.371,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "racket_drop": {
+              "median": 164.214,
+              "p10": 162.987,
+              "p90": 166.725,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 134.406,
+              "p10": 122.853,
+              "p90": 137.548,
+              "n": 6,
+              "consistent_across_views": false
+            }
+          }
+        },
+        "most_bent_knee_angle": {
+          "unit": "degrees",
+          "definition": "the smaller of the two 3D knee angles; robust to MediaPipe swapping the legs",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": 142.527,
+              "p10": 131.666,
+              "p90": 146.22,
+              "n": 6,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": 140.153,
+              "p10": 137.656,
+              "p90": 141.688,
+              "n": 6,
+              "consistent_across_views": true
+            },
+            "impact": {
+              "median": 134.406,
+              "p10": 122.853,
+              "p90": 137.548,
+              "n": 6,
+              "consistent_across_views": false
+            }
+          }
+        },
+        "knee_load": {
+          "unit": "degrees",
+          "definition": "median over the unit turn to the racket drop of the smaller of the two knee angles",
+          "reliability": "consistent_across_views",
+          "phases": {
+            "unit_turn_to_racket_drop": {
+              "median": 137.736,
+              "p10": 131.38,
+              "p90": 140.512,
+              "n": 6,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "trunk_lean": {
+          "unit": "degrees",
+          "definition": "3D angle between the hip-to-shoulder line and the body's own vertical (median direction at rest)",
+          "reliability": "consistent_across_views",
+          "phases": {
+            "impact": {
+              "median": 7.824,
+              "p10": 3.416,
+              "p90": 9.654,
+              "n": 6,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "finish_wrist_height": {
+          "unit": "torso_lengths",
+          "definition": "leading wrist relative to the shoulder midpoint, positive = above; the wrist is often hidden behind the head here",
+          "reliability": "occlusion_prone",
+          "phases": {
+            "finish": {
+              "median": -0.053,
+              "p10": -0.076,
+              "p90": 0.087,
+              "n": 6
+            }
+          }
+        },
+        "stance_width": {
+          "unit": "shoulder_widths",
+          "definition": "3D ankle distance / 3D shoulder width",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "ready": {
+              "median": 1.438,
+              "p10": 0.992,
+              "p90": 1.741,
+              "n": 6,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": 2.146,
+              "p10": 2.101,
+              "p90": 2.222,
+              "n": 6,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 1.469,
+              "p10": 1.32,
+              "p90": 1.757,
+              "n": 6,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "head_displacement": {
+          "unit": "torso_lengths",
+          "definition": "max image shift of the nose within impact +/- 0.1 s; image-based, depends on the view",
+          "reliability": "view_dependent_image",
+          "phases": {
+            "impact": {
+              "median": 0.251,
+              "p10": 0.22,
+              "p90": 0.313,
+              "n": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "side",
+      "label": "Сбоку (по корту); в покое игрок стоит к камере грудью",
+      "source_scene": "S2_side_regular",
+      "measured_view": {
+        "view": "facing",
+        "hip_yaw_degrees": 4.9,
+        "shoulder_yaw_degrees": 4.4,
+        "image_shoulder_width_to_torso": 0.628,
+        "camera_side": "unknown",
+        "rest_frames": 87
+      },
+      "quality": {
+        "static_camera": true,
+        "pose_frame_fraction": 0.9979,
+        "full_body_frame_fraction": 0.9979,
+        "framing_issues": {
+          "ok": 0.9979,
+          "no_person": 0.0021
+        },
+        "valid_fraction_median": {
+          "leading_arm": 1.0,
+          "leading_knee": 1.0,
+          "trailing_knee": 1.0,
+          "feet": 1.0,
+          "head": 1.0
+        },
+        "approved_by_owner": true
+      },
+      "approved_sample_count": 7,
+      "approved_peak_seconds": [
+        26.958,
+        29.291,
+        31.916,
+        34.125,
+        36.75,
+        39.166,
+        41.75
+      ],
+      "swings": [
+        {
+          "peak_s": 26.958,
+          "phase_times_s": {
+            "ready": 25.792,
+            "unit_turn": 25.958,
+            "racket_drop": 26.125,
+            "impact": 26.292,
+            "early_follow": 26.625,
+            "follow_through_peak": 26.958,
+            "finish": 26.958,
+            "window_end": 28.25
+          }
+        },
+        {
+          "peak_s": 29.292,
+          "phase_times_s": {
+            "ready": 28.25,
+            "unit_turn": 28.417,
+            "racket_drop": 28.5,
+            "impact": 28.708,
+            "early_follow": 29.0,
+            "follow_through_peak": 29.292,
+            "finish": 29.292,
+            "window_end": 30.583
+          }
+        },
+        {
+          "peak_s": 31.917,
+          "phase_times_s": {
+            "ready": 30.583,
+            "unit_turn": 30.958,
+            "racket_drop": 31.042,
+            "impact": 31.292,
+            "early_follow": 31.583,
+            "follow_through_peak": 31.917,
+            "finish": 31.917,
+            "window_end": 33.083
+          }
+        },
+        {
+          "peak_s": 34.125,
+          "phase_times_s": {
+            "ready": 33.083,
+            "unit_turn": 33.25,
+            "racket_drop": 33.292,
+            "impact": 33.583,
+            "early_follow": 33.833,
+            "follow_through_peak": 34.125,
+            "finish": 34.125,
+            "window_end": 35.542
+          }
+        },
+        {
+          "peak_s": 36.75,
+          "phase_times_s": {
+            "ready": 35.542,
+            "unit_turn": 35.792,
+            "racket_drop": 35.958,
+            "impact": 36.167,
+            "early_follow": 36.458,
+            "follow_through_peak": 36.75,
+            "finish": 36.75,
+            "window_end": 38.042
+          }
+        },
+        {
+          "peak_s": 39.167,
+          "phase_times_s": {
+            "ready": 38.042,
+            "unit_turn": 38.292,
+            "racket_drop": 38.417,
+            "impact": 38.583,
+            "early_follow": 38.875,
+            "follow_through_peak": 39.167,
+            "finish": 39.167,
+            "window_end": 40.333
+          }
+        },
+        {
+          "peak_s": 41.75,
+          "phase_times_s": {
+            "ready": 40.333,
+            "unit_turn": 40.542,
+            "racket_drop": 40.875,
+            "impact": 41.125,
+            "early_follow": 41.417,
+            "follow_through_peak": 41.75,
+            "finish": 41.75,
+            "window_end": 43.083
+          }
+        }
+      ],
+      "reliability": "experimental_external_reference",
+      "metrics": {
+        "shoulder_turn": {
+          "unit": "degrees",
+          "definition": "p95-p5 of shoulder-line yaw from 1.2 s before to 0.1 s after the follow-through peak",
+          "reliability": "view_dependent_depth",
+          "phases": {
+            "around_follow_through_peak": {
+              "median": 149.934,
+              "p10": 140.981,
+              "p90": 156.08,
+              "n": 7
+            }
+          }
+        },
+        "shoulder_hip_separation": {
+          "unit": "degrees",
+          "definition": "p95-p5 of (shoulder yaw - hip yaw) in the same window",
+          "reliability": "view_dependent_depth",
+          "phases": {
+            "around_follow_through_peak": {
+              "median": 31.548,
+              "p10": 30.446,
+              "p90": 38.737,
+              "n": 7
+            }
+          }
+        },
+        "leading_elbow_angle": {
+          "unit": "degrees",
+          "definition": "3D angle shoulder-elbow-wrist, 180 = straight; impact is the mean of impact +/- 2 frames as in the app",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": 127.052,
+              "p10": 119.004,
+              "p90": 131.069,
+              "n": 7,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": 134.317,
+              "p10": 129.33,
+              "p90": 143.775,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 130.78,
+              "p10": 128.691,
+              "p90": 133.727,
+              "n": 7,
+              "consistent_across_views": false
+            }
+          }
+        },
+        "leading_elbow_height": {
+          "unit": "torso_lengths",
+          "definition": "leading elbow relative to the leading shoulder, positive = above; takeback_max is the highest from the unit turn to impact",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": -0.137,
+              "p10": -0.172,
+              "p90": -0.09,
+              "n": 7,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": -0.185,
+              "p10": -0.228,
+              "p90": -0.16,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": -0.439,
+              "p10": -0.474,
+              "p90": -0.414,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "takeback_max": {
+              "median": -0.118,
+              "p10": -0.172,
+              "p90": -0.09,
+              "n": 7,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "leading_knee_angle": {
+          "unit": "degrees",
+          "definition": "3D angle hip-knee-ankle of the racket-side leg, 180 = straight",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": 156.614,
+              "p10": 155.012,
+              "p90": 158.663,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "racket_drop": {
+              "median": 155.706,
+              "p10": 152.185,
+              "p90": 158.079,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 160.277,
+              "p10": 157.157,
+              "p90": 162.02,
+              "n": 7,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "trailing_knee_angle": {
+          "unit": "degrees",
+          "definition": "3D angle hip-knee-ankle of the other leg, 180 = straight",
+          "reliability": "view_dependent_3d",
+          "phases": {
+            "unit_turn": {
+              "median": 143.8,
+              "p10": 141.058,
+              "p90": 145.023,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "racket_drop": {
+              "median": 145.646,
+              "p10": 143.784,
+              "p90": 147.106,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 153.803,
+              "p10": 149.383,
+              "p90": 157.0,
+              "n": 7,
+              "consistent_across_views": false
+            }
+          }
+        },
+        "most_bent_knee_angle": {
+          "unit": "degrees",
+          "definition": "the smaller of the two 3D knee angles; robust to MediaPipe swapping the legs",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "unit_turn": {
+              "median": 143.8,
+              "p10": 141.058,
+              "p90": 145.023,
+              "n": 7,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": 145.646,
+              "p10": 143.784,
+              "p90": 147.106,
+              "n": 7,
+              "consistent_across_views": true
+            },
+            "impact": {
+              "median": 153.803,
+              "p10": 149.383,
+              "p90": 157.0,
+              "n": 7,
+              "consistent_across_views": false
+            }
+          }
+        },
+        "knee_load": {
+          "unit": "degrees",
+          "definition": "median over the unit turn to the racket drop of the smaller of the two knee angles",
+          "reliability": "consistent_across_views",
+          "phases": {
+            "unit_turn_to_racket_drop": {
+              "median": 145.199,
+              "p10": 142.407,
+              "p90": 148.617,
+              "n": 7,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "trunk_lean": {
+          "unit": "degrees",
+          "definition": "3D angle between the hip-to-shoulder line and the body's own vertical (median direction at rest)",
+          "reliability": "consistent_across_views",
+          "phases": {
+            "impact": {
+              "median": 14.141,
+              "p10": 9.548,
+              "p90": 16.969,
+              "n": 7,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "finish_wrist_height": {
+          "unit": "torso_lengths",
+          "definition": "leading wrist relative to the shoulder midpoint, positive = above; the wrist is often hidden behind the head here",
+          "reliability": "occlusion_prone",
+          "phases": {
+            "finish": {
+              "median": -0.395,
+              "p10": -0.514,
+              "p90": -0.363,
+              "n": 7
+            }
+          }
+        },
+        "stance_width": {
+          "unit": "shoulder_widths",
+          "definition": "3D ankle distance / 3D shoulder width",
+          "reliability": "partly_consistent_across_views",
+          "phases": {
+            "ready": {
+              "median": 1.284,
+              "p10": 1.074,
+              "p90": 1.544,
+              "n": 7,
+              "consistent_across_views": true
+            },
+            "racket_drop": {
+              "median": 1.546,
+              "p10": 1.35,
+              "p90": 1.632,
+              "n": 7,
+              "consistent_across_views": false
+            },
+            "impact": {
+              "median": 1.548,
+              "p10": 1.319,
+              "p90": 1.616,
+              "n": 7,
+              "consistent_across_views": true
+            }
+          }
+        },
+        "head_displacement": {
+          "unit": "torso_lengths",
+          "definition": "max image shift of the nose within impact +/- 0.1 s; image-based, depends on the view",
+          "reliability": "view_dependent_image",
+          "phases": {
+            "impact": {
+              "median": 0.372,
+              "p10": 0.341,
+              "p90": 0.416,
+              "n": 7
+            }
+          }
+        }
+      }
+    }
+  ]
+}

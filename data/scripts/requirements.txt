@@ -2,3 +2,4 @@ numpy
 pandas
 scipy
 matplotlib
+mediapipe==1.2.3

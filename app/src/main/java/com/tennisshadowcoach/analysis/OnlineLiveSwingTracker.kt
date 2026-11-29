@@ -9,7 +9,10 @@ import kotlin.math.sqrt
  */
 class OnlineLiveSwingTracker(
     private val leadingHand: LeadingHand,
-    private val config: MetricsConfig = MetricsConfig()
+    private val config: MetricsConfig = MetricsConfig(),
+    /** M5 reference for technique corrections; null keeps only the shoulder-turn correction. */
+    @Volatile var template: ReferenceTemplate? = null,
+    private val techniqueConfig: TechniqueConfig = TechniqueConfig()
 ) {
     data class State(
         val calibrated: Boolean,
@@ -30,6 +33,17 @@ class OnlineLiveSwingTracker(
         val wholeBody: Boolean
     )
     private val calibration = mutableListOf<Sample>()
+    /** Per-sample technique features and timestamps, same indices as the segmenter. */
+    private val technique = mutableListOf<TechniqueFrame>()
+    private val images = mutableListOf<List<ImageLandmark?>>()
+    private val timestamps = mutableListOf<Long>()
+    /** World torso length at the working distance, from calibration; scales the elbow height. */
+    private var worldTorso: Float? = null
+    /** The body's own vertical from the calibration rest frames: removes the camera tilt. */
+    private var restUp: Direction? = null
+    /** Measured values of the last counted swing ("knee=.. lean=.. elbow=.."), for the session log. */
+    @Volatile var lastMeasurement: String? = null
+        private set
     private var mean: Vec? = null
     private var axis: Vec? = null
     private var sign = 1f
@@ -60,15 +74,18 @@ class OnlineLiveSwingTracker(
         } else null
         val torso = MotionMetricsEngine.imageTorsoLength2d(image)
         yaw.add(world)
+        timestamps += timestampUs
         val active = segmenter
         if (active == null) {
             calibration += Sample(frame, timestampUs, point, torso, world, FramingCheck.wholeBodyVisible(image))
+            images += image
             return State(false, 0, false)
         }
+        technique += TechniqueCheck.frame(image, world, leadingHand, worldTorso, techniqueConfig)
         val positioned = updatePosition(torso)
         val coordinate = point?.takeIf { positioned }?.let { toCoordinate(it) }
         val update = active.add(frame, timestampUs, coordinate)
-        return State(true, update.completedCount, update.completedSwing != null, inPosition, update.completedSwing.corrections())
+        return State(true, update.completedCount, update.completedSwing != null, inPosition, corrections(active, update.completedSwing))
     }
 
     fun completeCalibration(): State {
@@ -79,6 +96,11 @@ class OnlineLiveSwingTracker(
             "Калибровка: тело целиком в кадре меньше секунды. Встань так, чтобы рамка была зелёной, и сделай 2–3 замаха."
         }
         referenceTorso = wholeBodyTorso.sorted().let { it[it.size / 2] }
+        worldTorso = calibration.mapNotNull { worldTorsoLength(it.world) }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+        calibration.forEachIndexed { index, sample ->
+            technique += TechniqueCheck.frame(images[index], sample.world, leadingHand, worldTorso, techniqueConfig)
+        }
+        images.clear()
         val positioned = calibrationPositionMask()
         val usable = calibration.mapIndexed { index, sample -> sample.point.takeIf { positioned[index] } }
         inPosition = positioned.lastOrNull() ?: false
@@ -110,6 +132,11 @@ class OnlineLiveSwingTracker(
         }
         val update = online.completeCalibration()
         segmenter = online
+        val windows = online.detectedSwings()
+        restUp = TechniqueCheck.restUp(
+            technique,
+            calibration.indices.filter { index -> positioned[index] && windows.none { index in it.startIndex..it.endIndex } }
+        )
         return State(true, update.completedCount, false)
     }
 
@@ -125,8 +152,38 @@ class OnlineLiveSwingTracker(
         return State(true, update.completedCount, update.completedSwing != null, inPosition)
     }
 
-    private fun OnlineSwingSegmenter.DetectedSwing?.corrections(): List<SwingCorrection> =
-        if (this?.noShoulderTurn == true) listOf(SwingCorrection.NO_SHOULDER_TURN) else emptyList()
+    /** One correction for the swing just counted: no shoulder turn first, then the template rules. */
+    private fun corrections(segmenter: OnlineSwingSegmenter, swing: OnlineSwingSegmenter.DetectedSwing?): List<SwingCorrection> {
+        swing ?: return emptyList()
+        val reference = template
+        val techniqueCorrections = if (reference != null) {
+            // Same smoothing as offline over the frames available now (a few seconds is enough).
+            val from = (swing.startIndex - (3 * config.segmentationFps).toInt()).coerceAtLeast(0)
+            val last = timestamps.lastIndex
+            val raw = List(from) { null } + (from..last).map { segmenter.heldCoordinate(it) }
+            val coordinates = List(from) { null } + MotionMetricsEngine.smoothCoordinate(raw.drop(from), config)
+            // Impact as offline: steepest rise of the unsmoothed coordinate (offline differentiates the
+            // raw projection).  On the smoothed one it moved by a few frames, and the elbow height
+            // changes fast around impact.  The racket drop uses the smoothed coordinate, as offline.
+            val impact = TechniqueCheck.steepestRise(raw, swing.startIndex, swing.peakIndex)
+            val previousEnd = segmenter.detectedSwings()
+                .filter { it.endIndex <= swing.startIndex }
+                .maxOfOrNull { it.endIndex } ?: 0
+            impact?.let {
+                TechniqueCheck.phases(coordinates, yaw.series, timestamps, swing.startIndex, swing.peakIndex, it, previousEnd, techniqueConfig)
+            }?.let { phases ->
+                lastMeasurement = TechniqueCheck.describe(technique, phases, restUp)
+                TechniqueCheck.corrections(technique, phases, reference, techniqueConfig, restUp)
+            }.orEmpty()
+        } else emptyList()
+        return TechniqueCheck.ordered(swing.noShoulderTurn, techniqueCorrections)
+    }
+
+    private fun worldTorsoLength(points: List<WorldLandmark?>): Float? {
+        val shoulder = midpoint(points.getOrNull(11)?.vec(), points.getOrNull(12)?.vec()) ?: return null
+        val hip = midpoint(points.getOrNull(23)?.vec(), points.getOrNull(24)?.vec()) ?: return null
+        return (shoulder - hip).length()
+    }
 
     private fun withinTolerance(torso: Float?): Boolean {
         val reference = referenceTorso ?: return true

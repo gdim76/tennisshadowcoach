@@ -25,7 +25,11 @@ class OnlineSwingSegmenter(
         /** Maximum rise speed of the coordinate between start and peak, coordinate units per second. */
         val riseSpeed: Float = 0f,
         /** Counted, but the shoulders barely turned: [SwingCorrection.NO_SHOULDER_TURN]. */
-        val noShoulderTurn: Boolean = false
+        val noShoulderTurn: Boolean = false,
+        /** Sample indices (order of [add] calls, calibration included) of start, peak and end. */
+        val startIndex: Int = 0,
+        val peakIndex: Int = 0,
+        val endIndex: Int = 0
     )
     data class Update(
         val calibrated: Boolean,
@@ -98,6 +102,9 @@ class OnlineSwingSegmenter(
     }
 
     fun detectedSwings(): List<DetectedSwing> = detected.toList()
+
+    /** The coordinate the detector used at a sample index (held over gaps); null before calibration. */
+    fun heldCoordinate(index: Int): Float? = heldCoordinates.getOrNull(index)
 
     /**
      * Starts a new practice set with the same calibration (thresholds, axis, speed reference):
@@ -197,7 +204,8 @@ class OnlineSwingSegmenter(
         val turn = shoulderTurn?.invoke(peak, end)
         return DetectedSwing(
             samples[start].frame, samples[peak].frame, samples[end].frame, riseSpeed(start, peak),
-            noShoulderTurn = turn != null && turn < config.minShoulderTurnDegrees
+            noShoulderTurn = turn != null && turn < config.minShoulderTurnDegrees,
+            startIndex = start, peakIndex = peak, endIndex = end
         )
     }
 

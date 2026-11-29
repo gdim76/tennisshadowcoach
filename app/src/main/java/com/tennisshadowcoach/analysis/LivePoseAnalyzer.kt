@@ -55,6 +55,11 @@ data class LivePoseState(
     val error: String? = null
 )
 
+/** The bundled M5 reference template; null if the asset is missing or unreadable. */
+fun loadReferenceTemplate(context: Context): ReferenceTemplate? = runCatching {
+    context.assets.open(ReferenceTemplate.ASSET_PATH).bufferedReader(Charsets.UTF_8).use { ReferenceTemplate.parse(it.readText()) }
+}.onFailure { android.util.Log.w("ReferenceTemplate", "Template not loaded", it) }.getOrNull()
+
 /** Android adapter for MediaPipe LIVE_STREAM.  It only emits pose and a repeat count. */
 class LivePoseAnalyzer(
     context: Context,
@@ -63,8 +68,16 @@ class LivePoseAnalyzer(
 ) : ImageAnalysis.Analyzer, AutoCloseable {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val leadingHand = leadingHand
+    private val referenceTemplate = loadReferenceTemplate(context)
+    /** Technique corrections from the reference template (M5); the switch comes from the UI. */
+    @Volatile var techniqueEnabled = true
+        set(value) {
+            field = value
+            synchronized(lock) { tracker.template = activeTemplate() }
+        }
+    private fun activeTemplate(): ReferenceTemplate? = referenceTemplate.takeIf { techniqueEnabled }
     /** A fresh tracker per calibration: frames before "start calibration" never reach it. */
-    private var tracker = OnlineLiveSwingTracker(leadingHand)
+    private var tracker = OnlineLiveSwingTracker(leadingHand, template = referenceTemplate)
     @Volatile private var phase = MirrorPhase.IDLE
     @Volatile private var imageWidth = 0
     @Volatile private var imageHeight = 0
@@ -164,7 +177,7 @@ class LivePoseAnalyzer(
 
     fun startCalibration() = synchronized(lock) {
         if (phase == MirrorPhase.TRAINING) finishSet()
-        tracker = OnlineLiveSwingTracker(leadingHand)
+        tracker = OnlineLiveSwingTracker(leadingHand, template = activeTemplate())
         resetSetCounters()
         phase = MirrorPhase.CALIBRATING
         notice = null
@@ -225,8 +238,13 @@ class LivePoseAnalyzer(
     }
 
     /** Leaving the mirror: an open set is closed so its log is complete. */
+    @Volatile private var finished = false
+
     fun finishSession() = synchronized(lock) {
+        if (finished) return@synchronized
+        finished = true
         val total = if (phase == MirrorPhase.TRAINING) finishSet() else lastState.swingCount
+        phase = MirrorPhase.IDLE
         logEvent("finish", total)
         publish(lastState.copy(swingCount = total))
     }
@@ -290,6 +308,7 @@ class LivePoseAnalyzer(
                     lastSwingCorrections = state.corrections
                     if (state.corrections.isNotEmpty()) correctedSwings++
                     logEvent(if (state.corrections.isEmpty()) "swing" else "swing_" + state.corrections.joinToString("+") { it.name.lowercase() }, state.completedCount)
+                    tracker.lastMeasurement?.let { logEvent("measured:$it", state.completedCount) }
                     if (voiceEnabled) voicePolicy.onSwing(now, state.corrections)?.let(::prompt)
                 } else if (phase == MirrorPhase.TRAINING && voiceEnabled && framingPromptsEnabled) {
                     // Framing is spoken only during a set; before it the owner is still setting up
@@ -348,6 +367,9 @@ class LivePoseAnalyzer(
     override fun close() {
         runCatching { landmarker.close() }
         synchronized(lock) {
+            // The mirror can be closed without the back button (the activity recreated, the app
+            // killed): still end the set and mark the session complete, so the log can be pulled.
+            if (!finished) runCatching { finishSession() }
             runCatching { landmarkLog?.close() }
             runCatching { eventLog?.close() }
         }

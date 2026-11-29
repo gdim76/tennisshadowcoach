@@ -137,6 +137,7 @@ fun LiveMirrorScreen(leadingHand: LeadingHand, onBack: () -> Unit) {
     LaunchedEffect(feedback) {
         analyzer.voiceEnabled = feedback.voice
         analyzer.framingPromptsEnabled = feedback.framingPrompts
+        analyzer.techniqueEnabled = feedback.technique
         if (!feedback.voice) voice.stop()
     }
     BackHandler { analyzer.finishSession(); onBack() }
@@ -236,6 +237,7 @@ fun LiveMirrorScreen(leadingHand: LeadingHand, onBack: () -> Unit) {
                     label = { Text("Подсказки о кадре") },
                     enabled = feedback.voice
                 )
+                FilterChip(feedback.technique, { updateFeedback(feedback.copy(technique = !feedback.technique)) }, label = { Text("Замечания по эталону") })
                 FilterChip(feedback.sound, { updateFeedback(feedback.copy(sound = !feedback.sound)) }, label = { Text("Звук") })
                 FilterChip(mirrored, { mirrored = !mirrored }, label = { Text("Зеркально") })
             }

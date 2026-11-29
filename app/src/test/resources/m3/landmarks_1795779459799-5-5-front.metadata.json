@@ -27,5 +27,10 @@
     "leading_hand": "right",
     "recording_angle": "front"
   },
-  "metadata_note": "Исправлено 2026-11-27 по подтверждению владельца: 4 замаха с паузами + 5 подряд = 9. Суффикс 5-5 в имени файла ошибочный, имя оставлено для совместимости ссылок."
+  "metadata_note": "Исправлено 2026-11-27 по подтверждению владельца: 4 замаха с паузами + 5 подряд = 9. Суффикс 5-5 в имени файла ошибочный, имя оставлено для совместимости ссылок.",
+  "expected_technique_corrections": {
+    "ELBOW_LOW": 6,
+    "STRAIGHT_KNEES": 4
+  },
+  "expected_technique_corrections_note": "M5: all corrections per counted swing against the reference template, counted by type (TechniqueCheck / compare_with_reference.py --counts-json; knees 10°, trunk 10° against the body vertical at rest, elbow 0.1 torso at the highest point from the unit turn to impact). Measured, not hand-labelled; Kotlin and Python agree."
 }

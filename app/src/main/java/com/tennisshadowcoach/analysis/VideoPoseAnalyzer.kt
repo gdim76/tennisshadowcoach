@@ -157,7 +157,8 @@ class VideoPoseAnalyzer(
                 frames = frames,
                 leadingHand = config.leadingHand,
                 config = config.metricsConfig(),
-                imageAspect = videoMetadata.displayAspect()
+                imageAspect = videoMetadata.displayAspect(),
+                template = loadReferenceTemplate(context)
             )
             AnalysisMetadataExporter.write(exportFiles.metadataFile, videoMetadata, config, result.view)
             result

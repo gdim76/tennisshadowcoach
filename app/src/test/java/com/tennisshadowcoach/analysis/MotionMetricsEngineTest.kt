@@ -518,7 +518,7 @@ class MotionMetricsEngineTest {
 }
 
 /** JVM-only reader for exported M0 CSV tracks. It intentionally has no Android dependency. */
-private object CsvPoseFrames {
+internal object CsvPoseFrames {
     fun read(file: File): List<PoseFrame> {
         val rows = file.useLines { lines -> lines.toList() }
         require(rows.isNotEmpty()) { "Empty CSV: ${file.name}" }
